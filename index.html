@@ -323,7 +323,14 @@ section{position:relative}
 .filters button.on,.filters button:hover{background:var(--ink);color:var(--ivory);border-color:var(--ink)}
 .masonry{columns:4 260px;column-gap:14px}
 .masonry figure{break-inside:avoid;margin-bottom:14px;overflow:hidden;border-radius:2px;cursor:pointer;position:relative;transition:opacity .5s,transform .5s var(--ease)}
-.masonry figure.hide{display:none}
+.masonry figure.hide,.masonry figure.cut{display:none}
+.gal-more{display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:46px;position:relative}
+.gal-more.fade::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:180px;margin-bottom:46px;background:linear-gradient(transparent,var(--paper));pointer-events:none}
+.gal-more small{font-size:12px;letter-spacing:.14em;color:var(--stone);text-transform:uppercase}
+.gal-more .btn svg{transition:transform .5s var(--ease)}
+.gal-more.open .btn svg{transform:rotate(180deg)}
+.gal-more.open .btn:hover svg{transform:rotate(180deg) translateY(3px)}
+.gal-more .btn:hover svg{transform:translateY(3px)}
 .masonry img{width:100%;height:auto;transition:transform 1.2s var(--ease),filter .6s}
 .masonry figure:hover img{transform:scale(1.06)}
 .masonry figure.pop{animation:pop .8s var(--ease) both}
@@ -732,6 +739,10 @@ footer li a:hover{color:var(--ivory)}
     <figure data-c="spa"><img src="745898631(1).jpg" data-full="745898631(1).jpg" alt="Pool" loading="lazy"></figure>
     <figure data-c="rooms"><img src="733716065.jpg" data-full="733716065.jpg" alt="Bedroom" loading="lazy"></figure>
   </div>
+  <div class="gal-more fade" id="galMore">
+    <small id="galCount"></small>
+    <button class="btn btn-dark magnetic" id="galBtn" type="button"><span id="galTxt"></span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+  </div>
 </section>
 
 <!-- INFO -->
@@ -841,7 +852,7 @@ function applyLang(l,first){
   $$('[data-ro]').forEach(el=>{const h=l==='ro'?el.dataset.ro:el.dataset.en;if(el.innerHTML!==h){el.innerHTML=h;if(!first&&el.classList.contains('split'))splitEl(el)}});
   $$('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
   const s=$('.slide.on');if(s&&$('#sLabel'))$('#sLabel').textContent=l==='ro'?s.dataset.labelRo:s.dataset.label;
-  if(!first){if(window.__sizeHS)window.__sizeHS();if(window.__relabel)window.__relabel()}
+  if(!first){if(window.__sizeHS)window.__sizeHS();if(window.__relabel)window.__relabel();if(window.__galText)window.__galText()}
 }
 applyLang(LANG,true);
 $$('.lang button').forEach(b=>b.onclick=()=>applyLang(b.dataset.l));
@@ -908,9 +919,25 @@ if(matchMedia('(pointer:fine)').matches&&!reduce){
   $$('.magnetic').forEach(b=>{b.addEventListener('mousemove',e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.35}px)`});b.addEventListener('mouseleave',()=>b.style.transform='')});
 }
 
-/* ── gallery filter ── */
-$$('#filters button').forEach(b=>b.onclick=()=>{$$('#filters button').forEach(x=>x.classList.remove('on'));b.classList.add('on');const f=b.dataset.f;
-  $$('#masonry figure').forEach((fig,i)=>{const show=f==='all'||fig.dataset.c===f;fig.classList.toggle('hide',!show);fig.classList.remove('pop');if(show){void fig.offsetWidth;fig.style.animationDelay=(i%8)*.05+'s';fig.classList.add('pop')}})});
+/* ── gallery: filter + "see all" button ──
+   GAL_LIMIT = how many photos show before the button. */
+const GAL_LIMIT=8;let galFilter='all',galOpen=false;
+const GT={en:{more:'See all photos',less:'Show fewer',count:(a,b)=>`Showing ${a} of ${b} photos`},ro:{more:'Vezi toate fotografiile',less:'Arată mai puține',count:(a,b)=>`Se afișează ${a} din ${b} fotografii`}};
+function galRender(animateFrom){
+  const figs=$$('#masonry figure');let k=0;
+  figs.forEach(fig=>{const match=galFilter==='all'||fig.dataset.c===galFilter;fig.classList.toggle('hide',!match);
+    const cut=match&&!galOpen&&k>=GAL_LIMIT;const wasHidden=fig.classList.contains('cut')||fig.offsetParent===null;fig.classList.toggle('cut',cut);
+    if(match&&!cut&&(animateFrom===undefined||k>=animateFrom)){fig.classList.remove('pop');void fig.offsetWidth;fig.style.animationDelay=((k-(animateFrom||0))%12)*.05+'s';fig.classList.add('pop')}
+    if(match)k++});
+  const total=k,shown=galOpen?total:Math.min(total,GAL_LIMIT),g=GT[LANG]||GT.en;
+  const box=$('#galMore');box.style.display=total>GAL_LIMIT?'':'none';box.classList.toggle('open',galOpen);box.classList.toggle('fade',!galOpen);
+  $('#galTxt').textContent=galOpen?g.less:`${g.more} (+${total-GAL_LIMIT})`;$('#galCount').textContent=g.count(shown,total);
+  if(window.__sizeHS)requestAnimationFrame(window.__sizeHS);
+}
+$$('#filters button').forEach(b=>b.onclick=()=>{$$('#filters button').forEach(x=>x.classList.remove('on'));b.classList.add('on');galFilter=b.dataset.f;galOpen=false;galRender()});
+$('#galBtn').onclick=()=>{galOpen=!galOpen;if(galOpen)galRender(GAL_LIMIT);else{galRender(-1);$('#gallery').scrollIntoView({behavior:reduce?'auto':'smooth'})}};
+window.__galText=()=>galRender(-1);
+galRender(-1);
 
 /* ── lightbox ── */
 const lb=$('#lb'),lbImg=$('#lbImg');let list=[],li=0;
